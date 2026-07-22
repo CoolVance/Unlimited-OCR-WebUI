@@ -2,7 +2,7 @@
 
 [English](README.md) | [中文说明文档](README_CN.md)
 
-![Unlimited-OCR-WebUI Screenshot](assets/screenshot.png)
+![Unlimited-OCR-WebUI Screenshot](assets/screenshot.jpg)
 
 **Unlimited-OCR-WebUI** is a modern, high-performance local Web interface for Advanced Document OCR and Layout Analysis. Built with **FastAPI** and modern frontend technologies, it seamlessly integrates with local **SGLang** inference engines hosting models like DeepSeek-OCR and DeepSeek-VL2 series.
 

@@ -2,7 +2,7 @@
 
 [English](README.md) | [中文说明文档](README_CN.md)
 
-![Unlimited-OCR-WebUI Screenshot](assets/screenshot.png)
+![Unlimited-OCR-WebUI Screenshot](assets/screenshot.jpg)
 
 **Unlimited-OCR-WebUI** 是一个本地运行的高级文档 OCR 与版面分析可视化 Web 平台。本项目基于 **FastAPI** 与现代前端技术构建，直接调用并对接本地 **SGLang** 后端推理服务（原生支持 DeepSeek-OCR / DeepSeek-VL2 系列模型）。
 
