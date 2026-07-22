@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unlimited-OCR-WebUI</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+    
+    <!-- MathJax for rendering formulas -->
+    <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']],
+        processEscapes: true
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      }
+    };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon"></div>
+                <h1>Unlimited-OCR <span>WebUI</span></h1>
+                <span class="badge">LOCAL ENGINE</span>
+            </div>
+            <div class="header-controls">
+                <button id="btn-history" class="btn btn-secondary" style="margin-right: 16px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                    历史记录
+                </button>
+                <div class="theme-indicator"></div>
+            </div>
+        </header>
+
+        <!-- Top Control Bar -->
+        <section class="control-panel card">
+            <div class="control-group">
+                <div class="label-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <label for="ocr-prompt" class="tooltip-container">
+                        OCR 提示词 (Prompt)
+                        <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                        <div class="tooltip-text">选择常用预设或自由输入提示词。鼠标悬停于预设按钮上可查看对应适用场景。</div>
+                    </label>
+                    <span style="font-size: 12px; color: var(--text-secondary);">快捷预设（点击填充）：</span>
+                </div>
+                <div class="prompt-chips">
+                    <button type="button" class="prompt-chip active" data-prompt="document parsing." title="【通用场景】：解析完整 Markdown 排版、表格 HTML 代码及数学公式（适合标准文档/报表/论文）">
+                        📄 document parsing. (全量 Markdown+表格)
+                    </button>
+                    <button type="button" class="prompt-chip" data-prompt="ocr." title="【手写/复杂文本场景】：纯文本识别，忽略复杂格式与表格，对手写体落款、印章及杂乱文本极高容错">
+                        📝 ocr. (纯文本/防循环)
+                    </button>
+                    <button type="button" class="prompt-chip" data-prompt="<|det|>" title="【版面分析场景】：检测并输出图像中所有段落、标题、表格、插图的坐标位置 [ymin, xmin, ymax, xmax]">
+                        🔍 &lt;|det|&gt; (版面坐标检测)
+                    </button>
+                </div>
+                <input type="text" id="ocr-prompt" value="document parsing." placeholder="选择上方预设或自由输入识别指令...">
+            </div>
+            <div class="control-group-row">
+                <div class="control-group narrow">
+                    <label for="ocr-mode">解析精度模式</label>
+                    <div class="segmented-control">
+                        <input type="radio" id="mode-gundam" name="ocr-mode" value="gundam">
+                        <label for="mode-gundam">Gundam (快/640px)</label>
+                        <input type="radio" id="mode-base" name="ocr-mode" value="base" checked>
+                        <label for="mode-base">Base (准/1024px)</label>
+                    </div>
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="rep-penalty" class="tooltip-container">
+                            重复惩罚 (Repetition)
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">SGLang 原生 Logit 概率衰减，推荐 1.15~1.3 可防死循环复读。</div>
+                        </label>
+                        <input type="number" id="rep-val" class="slider-val" value="1.15" min="1.0" max="2.0" step="0.05">
+                    </div>
+                    <input type="range" id="rep-penalty" min="1.0" max="2.0" step="0.05" value="1.15">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="ngram-size" class="tooltip-container">
+                            <input type="checkbox" id="enable-ngram" checked style="vertical-align: middle; margin-right: 4px; cursor: pointer;">
+                            N-Gram 阻断
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">抑制连续重复词。⚠️带有复杂 HTML 表格时若出现截断可临时关闭。</div>
+                        </label>
+                        <input type="number" id="ngram-val" class="slider-val" value="15" min="2" max="100">
+                    </div>
+                    <input type="range" id="ngram-size" min="2" max="100" value="15">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="max-tokens" class="tooltip-container">
+                            最大 Token
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">允许单次生成的最大内容量。长文档识别请调大此值。</div>
+                        </label>
+                        <input type="number" id="tokens-val" class="slider-val" value="2048" min="128" max="16384" step="128">
+                    </div>
+                    <input type="range" id="max-tokens" min="128" max="16384" step="128" value="2048">
+                </div>
+
+                <div class="control-group narrow" style="justify-content: flex-end;">
+                    <button type="button" id="btn-toggle-advanced" class="btn-toggle-advanced" style="height: 38px;">
+                        <svg id="advanced-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 9l-7 7-7-7"/></svg>
+                        <span id="advanced-toggle-text">更多高级参数</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 可折叠高级扩展参数面板 -->
+            <div id="advanced-panel" class="advanced-panel collapsed">
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="freq-penalty" class="tooltip-container">
+                            频率惩罚 (Frequency)
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">根据 Token 历史出现的总词频按比例施加惩罚，强力平抑高频标点/字符重复。</div>
+                        </label>
+                        <input type="number" id="freq-val" class="slider-val" value="0.30" min="-2.0" max="2.0" step="0.05">
+                    </div>
+                    <input type="range" id="freq-penalty" min="-2.0" max="2.0" step="0.05" value="0.30">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="pres-penalty" class="tooltip-container">
+                            存在惩罚 (Presence)
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">只要字符在上下文出现过一次即施加固定惩罚，鼓励模型预测新词/词汇扩展。</div>
+                        </label>
+                        <input type="number" id="pres-val" class="slider-val" value="0.00" min="-2.0" max="2.0" step="0.05">
+                    </div>
+                    <input type="range" id="pres-penalty" min="-2.0" max="2.0" step="0.05" value="0.00">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="window-size" class="tooltip-container">
+                            滑窗大小
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">N-Gram 检测重复的滑窗大小。滑窗越大，检测长距离重复的能力越强。</div>
+                        </label>
+                        <input type="number" id="window-val" class="slider-val" value="128" min="16" max="512">
+                    </div>
+                    <input type="range" id="window-size" min="16" max="512" value="128">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="temperature" class="tooltip-container">
+                            温度 (Temp)
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">控制生成的随机性。适度调高（0.1~0.3）有助于模型输出复杂格式。</div>
+                        </label>
+                        <input type="number" id="temp-val" class="slider-val" value="0.0" min="0.0" max="1.0" step="0.1">
+                    </div>
+                    <input type="range" id="temperature" min="0.0" max="1.0" step="0.1" value="0.0">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="topp-size" class="tooltip-container">
+                            Top-P (核采样)
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">仅保留累计概率达到 P 的最可能候选词集合。默认 1.0 为全候选。</div>
+                        </label>
+                        <input type="number" id="topp-val" class="slider-val" value="1.00" min="0.0" max="1.0" step="0.05">
+                    </div>
+                    <input type="range" id="topp-size" min="0.0" max="1.0" step="0.05" value="1.00">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="topk-size" class="tooltip-container">
+                            Top-K 采样
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">只从概率最高的 K 个候选词中采样。-1 表示不限制（禁用 Top-K）。</div>
+                        </label>
+                        <input type="number" id="topk-val" class="slider-val" value="-1" min="-1" max="100" step="1">
+                    </div>
+                    <input type="range" id="topk-size" min="-1" max="100" step="1" value="-1">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="minp-size" class="tooltip-container">
+                            Min-P 采样
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">过滤掉相对概率低于 (Top1概率 * Min-P) 的候选词，可有效防止低概率幻觉。</div>
+                        </label>
+                        <input type="number" id="minp-val" class="slider-val" value="0.00" min="0.0" max="1.0" step="0.01">
+                    </div>
+                    <input type="range" id="minp-size" min="0.0" max="1.0" step="0.01" value="0.00">
+                </div>
+
+                <div class="control-group narrow slider-group">
+                    <div class="label-row">
+                        <label for="min-tokens" class="tooltip-container">
+                            最小 Token
+                            <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                            <div class="tooltip-text">强制模型单次生成至少达到此 Token 数量后才允许停止。</div>
+                        </label>
+                        <input type="number" id="min-tokens-val" class="slider-val" value="0" min="0" max="1024" step="16">
+                    </div>
+                    <input type="range" id="min-tokens" min="0" max="1024" step="16" value="0">
+                </div>
+
+                <div class="control-group narrow">
+                    <label for="sampling-seed" class="tooltip-container">
+                        随机种子 (Seed)
+                        <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                        <div class="tooltip-text">SGLang 固定随机种子。指定相同整数（如 42）可精确复现生成结果。</div>
+                    </label>
+                    <input type="number" id="sampling-seed" placeholder="留空为随机 (如 42)" style="background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); padding: 6px 10px; font-size: 13px; outline: none;">
+                </div>
+
+                <div class="control-group narrow">
+                    <label class="tooltip-container">
+                        高级选项
+                        <svg class="info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left: 4px; color: var(--text-secondary);"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                        <div class="tooltip-text">勾选后强行忽略 EOS 停止符，生成直至达到最大 Token 上限。</div>
+                    </label>
+                    <label style="display: flex; align-items: center; cursor: pointer; font-size: 13px; height: 32px;">
+                        <input type="checkbox" id="ignore-eos" style="margin-right: 6px; cursor: pointer;"> 忽略 EOS (Ignore EOS)
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Left Side: Viewer -->
+            <section class="workspace-panel panel-left card">
+                <div class="panel-header">
+                    <h2>输入文档 / 预览</h2>
+                    <div class="panel-actions">
+                        <button id="btn-toggle-boxes" class="btn btn-primary disabled">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                            版面标注
+                        </button>
+                        <button id="btn-clear-file" class="btn btn-danger disabled">清除</button>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <!-- Drop Zone -->
+                    <div id="drop-zone" class="drop-zone">
+                        <div class="drop-zone-content">
+                            <div class="upload-icon">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V8m0 0-4 4m4-4 4 4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </div>
+                            <p class="primary-text">拖拽文件到这里上传</p>
+                            <p class="secondary-text">支持 PDF、PNG、JPG、WEBP、BMP 格式</p>
+                            <button class="btn btn-primary" id="btn-browse">浏览文件</button>
+                            <input type="file" id="file-input" accept="application/pdf,image/*" style="display: none;">
+                        </div>
+                    </div>
+
+                    <!-- Viewer Container -->
+                    <div id="viewer-container" class="viewer-container" style="display: none;">
+                        <!-- Canvas wrappers will be dynamically injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Output Results -->
+            <section class="workspace-panel panel-right card">
+                <div class="panel-header">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="clean-text">纯文本 / Markdown</button>
+                        <button class="tab-btn" data-tab="layout-analysis">版面分析</button>
+                        <button class="tab-btn" data-tab="raw-output">原始输出</button>
+                    </div>
+                    <div class="panel-actions" style="display: flex; align-items: center;">
+                        <div class="checkbox-wrapper" style="display: none;">
+                            <input type="checkbox" id="auto-continue-checkbox">
+                            <label for="auto-continue-checkbox">连续识别多页</label>
+                        </div>
+                        <div class="checkbox-wrapper" style="margin-right: 12px;">
+                            <input type="checkbox" id="show-original-checkbox">
+                            <label for="show-original-checkbox">查看原始结果</label>
+                        </div>
+                        <button id="btn-copy" class="btn btn-secondary disabled">复制</button>
+                        <button id="btn-ocr" class="btn btn-glow disabled">开始识别</button>
+                    </div>
+                </div>
+                
+                <div class="panel-body">
+                    <!-- Progress Stats -->
+                    <div id="ocr-stats" class="ocr-stats" style="display: none;">
+                        <div class="stat-item">
+                            <span class="stat-label">Token数:</span>
+                            <span id="stat-tokens" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">耗时:</span>
+                            <span id="stat-latency" class="stat-value">0.0s</span>
+                        </div>
+                        <div class="stat-item loading-spinner-item">
+                            <span id="ocr-status-text">正在处理...</span>
+                            <div id="ocr-loader" class="loader-inline"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Contents -->
+                    <div class="tab-container">
+                        <!-- Tab 1: Clean Text -->
+                        <div id="tab-clean-text" class="tab-content active">
+                            <div id="output-clean" class="output-container text-container markdown-body" placeholder="识别文本将在这里流式输出..."></div>
+                        </div>
+
+                        <!-- Tab 2: Layout Analysis -->
+                        <div id="tab-layout-analysis" class="tab-content">
+                            <div id="output-layout" class="output-container layout-blocks-list" placeholder="版面块列表将在识别后生成..."></div>
+                        </div>
+
+                        <!-- Tab 3: Raw Output -->
+                        <div id="tab-raw-output" class="tab-content">
+                            <pre id="output-raw" class="output-container code-container" placeholder="SGLang 原始 Token 坐标流..."></pre>
+                        </div>
+                    </div>
+                    
+                    <div id="batch-delete-bar" class="batch-delete-bar" style="display: none;">
+                        <span id="batch-delete-text">已选择 0 项</span>
+                        <button id="btn-batch-delete" class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;">批量删除</button>
+                        <button id="btn-batch-cancel" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">取消</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- History Sidebar -->
+    <div id="history-overlay" class="history-overlay"></div>
+    <div id="history-sidebar" class="history-sidebar">
+        <div class="history-header">
+            <h3>历史记录</h3>
+            <button id="btn-close-history" class="icon-btn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <div id="history-list" class="history-list">
+            <div class="history-empty">暂无历史记录</div>
+        </div>
+    </div>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">提示信息</div>
+
+    <!-- Smart Batch Delete Modal -->
+    <div id="smart-delete-overlay" class="history-overlay" style="display: none; z-index: 200;"></div>
+    <div id="smart-delete-modal" class="modal-card" style="display: none;">
+        <h3>确认批量删除</h3>
+        <p id="smart-delete-msg" style="margin: 16px 0; line-height: 1.5; color: var(--text-primary);"></p>
+        <div id="smart-delete-similar-box" style="display: none; background: rgba(239, 68, 68, 0.1); border-left: 3px solid var(--color-danger); padding: 12px; border-radius: 4px; margin-bottom: 20px;">
+            <p id="smart-delete-similar-msg" style="color: var(--color-danger); font-size: 13px; font-weight: 500;"></p>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px;">
+            <button id="btn-smart-delete-cancel" class="btn btn-secondary">取消</button>
+            <button id="btn-smart-delete-selected" class="btn btn-danger">仅删除选中</button>
+            <button id="btn-smart-delete-all" class="btn btn-danger" style="display: none; background: linear-gradient(135deg, #b91c1c, #991b1b);">删除所有同类项</button>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
